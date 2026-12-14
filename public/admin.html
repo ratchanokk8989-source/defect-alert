@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจัดการงานซ่อม (สำหรับคุณครู/เจ้าหน้าที่)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+  <!-- หน้าจอล็อกอินด้วยรหัส PIN -->
+  <div id="loginBox" class="max-w-md mx-auto mt-20 p-6 bg-white rounded-2xl shadow-md">
+    <h1 class="text-xl font-bold text-slate-800 text-center mb-2">🔐 ระบบจัดการงานซ่อม</h1>
+    <p class="text-sm text-slate-500 text-center mb-6">กรุณากรอกรหัสผ่านสำหรับคุณครู / เจ้าหน้าที่ฝ่ายอาคารฯ</p>
+    <form id="loginForm" class="space-y-4">
+      <input type="password" id="pinInput" required placeholder="กรอกรหัสผ่าน (ค่าเริ่มต้น: 1234)"
+        class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-center text-lg tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition">
+        เข้าสู่ระบบจัดการ
+      </button>
+    </form>
+    <div class="text-center mt-4">
+      <a href="/" class="text-xs text-slate-400 hover:underline">← กลับไปหน้าแจ้งซ่อมสำหรับนักเรียน</a>
+    </div>
+  </div>
+
+  <!-- เนื้อหาหน้าจัดการงานซ่อม (แสดงเมื่อใส่รหัสถูก) -->
+  <div id="adminContent" class="hidden max-w-5xl mx-auto p-4 sm:p-6">
+    <!-- ส่วนหัว -->
+    <div class="bg-indigo-700 text-white rounded-2xl p-6 shadow-md mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">🧑‍🏫 ระบบจัดการงานซ่อม (Admin)</h1>
+        <p class="text-indigo-200 text-sm mt-1">สำหรับคุณครูและเจ้าหน้าที่อัปเดตสถานะการซ่อมบำรุง</p>
+      </div>
+      <div class="flex gap-2">
+        <a href="/" class="bg-white/20 hover:bg-white/30 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          📝 ไปหน้าฟอร์มแจ้งซ่อม
+        </a>
+        <button onclick="logout()" class="bg-red-500/80 hover:bg-red-600 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+
+    <!-- สรุปตัวเลขสถานะ -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+      <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-yellow-400">
+        <p class="text-xs text-gray-500">⏳ รอดำเนินการ</p>
+        <p id="countPending" class="text-2xl font-bold text-gray-800">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+        <p class="text-xs text-gray-500">🔧 กำลังซ่อม</p>
+        <p id="countProgress" class="text-2xl font-bold text-gray-800">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-500">
+        <p class="text-xs text-gray-500">✅ ซ่อมเสร็จแล้ว</p>
+        <p id="countCompleted" class="text-2xl font-bold text-gray-800">0</p>
+      </div>
+    </div>
+
+    <!-- ตัวกรองและรายการงานซ่อม -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b pb-3">
+        <h2 class="text-lg font-semibold text-gray-800">📋 รายการแจ้งซ่อมทั้งหมด</h2>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="setFilter('all')" class="filter-btn bg-indigo-100 text-indigo-800 text-xs font-semibold px-3 py-1.5 rounded-lg">ทั้งหมด</button>
+          <button onclick="setFilter('pending')" class="filter-btn bg-gray-100 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-lg">⏳ รอดำเนินการ</button>
+          <button onclick="setFilter('in_progress')" class="filter-btn bg-gray-100 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-lg">🔧 กำลังซ่อม</button>
+          <button onclick="setFilter('completed')" class="filter-btn bg-gray-100 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-lg">✅ เสร็จแล้ว</button>
+          <button onclick="loadRepairs()" class="text-xs text-indigo-600 hover:underline px-2">🔄 รีเฟรช</button>
+        </div>
+      </div>
+
+      <div id="repairList" class="space-y-4">
+        <p class="text-gray-400 text-center py-4">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PIN = '1234'; // <-- เปลี่ยนรหัสผ่านสำหรับคุณครูตรงนี้ได้ครับ
+    let allRepairs = [];
+    let currentFilter = 'all';
+
+    if (sessionStorage.getItem('isAdmin') === 'true') {
+      showAdmin();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('pinInput').value === ADMIN_PIN) {
+        sessionStorage.setItem('isAdmin', 'true');
+        showAdmin();
+      } else {
+        alert('❌ รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่');
+      }
+    });
+
+    function showAdmin() {
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('adminContent').classList.remove('hidden');
+      loadRepairs();
+    }
+
+    function logout() {
+      sessionStorage.removeItem('isAdmin');
+      location.reload();
+    }
+
+    const statusBadge = {
+      pending: '<span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">⏳ รอดำเนินการ</span>',
+      in_progress: '<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">🔧 กำลังซ่อม</span>',
+      completed: '<span class="bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">✅ ซ่อมเสร็จแล้ว</span>'
+    };
+
+    async function loadRepairs() {
+      try {
+        const res = await fetch('/api/repairs');
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error);
+
+        allRepairs = json.data;
+        updateCounts();
+        renderList();
+      } catch (err) {
+        document.getElementById('repairList').innerHTML = `<p class="text-red-500 text-center py-4">โหลดข้อมูลไม่สำเร็จ: ${err.message}</p>`;
+      }
+    }
+
+    function updateCounts() {
+      document.getElementById('countPending').textContent = allRepairs.filter(r => r.status === 'pending').length;
+      document.getElementById('countProgress').textContent = allRepairs.filter(r => r.status === 'in_progress').length;
+      document.getElementById('countCompleted').textContent = allRepairs.filter(r => r.status === 'completed').length;
+    }
+
+    function setFilter(status) {
+      currentFilter = status;
+      renderList();
+    }
+
+    function renderList() {
+      const listEl = document.getElementById('repairList');
+      const filtered = currentFilter === 'all'
+        ? allRepairs
+        : allRepairs.filter(item => item.status === currentFilter);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="text-gray-400 text-center py-6">ไม่มีรายการในหมวดหมู่นี้</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => `
+        <div class="border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row gap-4 justify-between items-start">
+          <div class="space-y-1.5 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-bold text-gray-800 text-base">${item.title}</h3>
+              ${statusBadge[item.status] || statusBadge.pending}
+            </div>
+            <p class="text-sm text-gray-600">📍 <strong>สถานที่:</strong> ${item.location}</p>
+            <p class="text-sm text-gray-600">📝 <strong>รายละเอียด:</strong> ${item.description || '-'}</p>
+            <p class="text-xs text-gray-400">👤 แจ้งโดย: ${item.reporter_name} (${item.reporter_role || '-'}) • ${new Date(item.created_at).toLocaleString('th-TH')}</p>
+            
+            <div class="pt-2 flex gap-2 flex-wrap">
+              <button onclick="updateStatus('${item.id}', 'pending')" class="text-xs bg-yellow-50 text-yellow-700 hover:bg-yellow-100 px-2.5 py-1.5 rounded-lg border border-yellow-200">⏳ รอดำเนินการ</button>
+              <button onclick="updateStatus('${item.id}', 'in_progress')" class="text-xs bg-blue-50 text-blue-700 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg border border-blue-200">🔧 รับเรื่อง / กำลังซ่อม</button>
+              <button onclick="updateStatus('${item.id}', 'completed')" class="text-xs bg-green-50 text-green-700 hover:bg-green-100 px-2.5 py-1.5 rounded-lg border border-green-200">✅ ซ่อมเสร็จแล้ว</button>
+            </div>
+          </div>
+          ${item.image_url ? `<a href="${item.image_url}" target="_blank"><img src="${item.image_url}" class="w-full sm:w-32 h-32 object-cover rounded-lg border"></a>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function updateStatus(id, status) {
+      try {
+        const res = await fetch(`/api/repairs/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error);
+        loadRepairs();
+      } catch (err) {
+        alert('❌ อัปเดตสถานะไม่สำเร็จ: ' + err.message);
+      }
+    }
+  </script>
+</body>
+</html>

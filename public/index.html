@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบแจ้งซ่อมออนไลน์ (สำหรับนักเรียน/บุคลากร)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans">
+  <div class="max-w-4xl mx-auto p-4 sm:p-6">
+    <!-- ส่วนหัว -->
+    <div class="bg-blue-600 text-white rounded-2xl p-6 shadow-md mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">🛠️ ระบบแจ้งซ่อมออนไลน์ (Defect Alert)</h1>
+        <p class="text-blue-100 text-sm mt-1">แจ้งปัญหาอุปกรณ์ชำรุด พร้อมส่งแจ้งเตือนเข้ากลุ่ม LINE ทันที</p>
+      </div>
+      <a href="/admin.html" class="bg-white/20 hover:bg-white/30 text-white text-xs font-medium px-3 py-2 rounded-lg transition">
+        🔐 สำหรับคุณครู / เจ้าหน้าที่
+      </a>
+    </div>
+
+    <!-- ฟอร์มแจ้งซ่อม -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm mb-8">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4 border-b pb-2">📝 แบบฟอร์มแจ้งซ่อมใหม่</h2>
+      <form id="repairForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">หัวข้อปัญหา / อุปกรณ์ที่ชำรุด *</label>
+            <input type="text" id="title" required placeholder="เช่น แอร์ไม่เย็น, ไฟทางเดินดับ, หน้าต่างหลุด"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">สถานที่ / อาคาร / ห้องเรียน *</label>
+            <input type="text" id="location" required placeholder="เช่น ตึก ม.6 ห้อง 6/4"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">รายละเอียดเพิ่มเติม</label>
+          <textarea id="description" rows="3" placeholder="อธิบายอาการเบื้องต้น..."
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้แจ้ง *</label>
+            <input type="text" id="reporter_name" required placeholder="ระบุชื่อ-นามสกุล"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ / ชั้นเรียน / แผนก</label>
+            <input type="text" id="reporter_role" placeholder="เช่น นักเรียน ม.6/4, ครูหมวดวิทย์"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">แนบรูปภาพจุดที่ชำรุด (ถ้ามี)</label>
+          <input type="file" id="image" accept="image/*"
+            class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+        </div>
+
+        <button type="submit" id="submitBtn"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow transition">
+          🚀 ส่งรายการแจ้งซ่อม
+        </button>
+      </form>
+    </div>
+
+    <!-- ติดตามสถานะการซ่อม (ดูได้อย่างเดียว) -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm">
+      <div class="flex justify-between items-center mb-4 border-b pb-2">
+        <h2 class="text-lg font-semibold text-gray-800">📋 ติดตามสถานะรายการแจ้งซ่อม</h2>
+        <button onclick="loadRepairs()" class="text-sm text-blue-600 hover:underline">🔄 รีเฟรช</button>
+      </div>
+      <div id="repairList" class="space-y-4">
+        <p class="text-gray-400 text-center py-4">กำลังโหลดข้อมูล...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusBadge = {
+      pending: '<span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">⏳ รอดำเนินการ</span>',
+      in_progress: '<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">🔧 กำลังซ่อม</span>',
+      completed: '<span class="bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">✅ ซ่อมเสร็จแล้ว</span>'
+    };
+
+    async function loadRepairs() {
+      const listEl = document.getElementById('repairList');
+      try {
+        const res = await fetch('/api/repairs');
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error);
+
+        if (json.data.length === 0) {
+          listEl.innerHTML = '<p class="text-gray-400 text-center py-6">ยังไม่มีรายการแจ้งซ่อม</p>';
+          return;
+        }
+
+        listEl.innerHTML = json.data.map(item => `
+          <div class="border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row gap-4 justify-between items-start">
+            <div class="space-y-1 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-gray-800">${item.title}</h3>
+                ${statusBadge[item.status] || statusBadge.pending}
+              </div>
+              <p class="text-sm text-gray-600">📍 <strong>สถานที่:</strong> ${item.location}</p>
+              <p class="text-sm text-gray-600">📝 <strong>รายละเอียด:</strong> ${item.description || '-'}</p>
+              <p class="text-xs text-gray-400">👤 แจ้งโดย: ${item.reporter_name} (${item.reporter_role || '-'}) • ${new Date(item.created_at).toLocaleString('th-TH')}</p>
+            </div>
+            ${item.image_url ? `<a href="${item.image_url}" target="_blank"><img src="${item.image_url}" class="w-full sm:w-28 h-28 object-cover rounded-lg border"></a>` : ''}
+          </div>
+        `).join('');
+      } catch (err) {
+        listEl.innerHTML = `<p class="text-red-500 text-center py-4">โหลดข้อมูลไม่สำเร็จ: ${err.message}</p>`;
+      }
+    }
+
+    document.getElementById('repairForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ กำลังบันทึกและส่งแจ้งเตือน...';
+
+      const formData = new FormData();
+      formData.append('title', document.getElementById('title').value);
+      formData.append('location', document.getElementById('location').value);
+      formData.append('description', document.getElementById('description').value);
+      formData.append('reporter_name', document.getElementById('reporter_name').value);
+      formData.append('reporter_role', document.getElementById('reporter_role').value);
+      const imageFile = document.getElementById('image').files[0];
+      if (imageFile) formData.append('image', imageFile);
+
+      try {
+        const res = await fetch('/api/repairs', { method: 'POST', body: formData });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error);
+
+        alert('✅ บันทึกแจ้งซ่อมและส่งแจ้งเตือนเข้ากลุ่ม LINE เรียบร้อยแล้ว!');
+        document.getElementById('repairForm').reset();
+        loadRepairs();
+      } catch (err) {
+        alert('❌ เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 ส่งรายการแจ้งซ่อม';
+      }
+    });
+
+    loadRepairs();
+  </script>
+</body>
+</html>
